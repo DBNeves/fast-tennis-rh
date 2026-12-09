@@ -3,19 +3,24 @@
 Portal interno de RH da unidade: documentação dos funcionários, recibos de pagamento, escalas e horas extras.
 
 - **Administrador**: cadastra funcionários, guarda documentos, publica recibos, monta escalas e lança horas extras.
-- **Colaborador**: entra com o próprio e-mail e vê **só os próprios recibos de pagamento**.
+- **Colaborador**: entra com e-mail e senha e vê **só os próprios recibos de pagamento**.
 
 A folha continua sendo calculada pela contabilidade. O portal só guarda e distribui os recibos em PDF.
 
-## Como funciona
+## Arquitetura
 
-| Parte | Ferramenta | Custo |
-|---|---|---|
-| Código | GitHub (este repositório, privado) | grátis |
-| Login, banco de dados e arquivos | Supabase | plano grátis |
-| Site no ar | Vercel, ligado a este repositório | plano grátis |
+```
+Navegador
+   |  abre https://dbneves.github.io/fast-tennis-rh/    <- GitHub Pages serve o site
+   |  o site fala direto com https://<ID>.supabase.co   <- Supabase: login + banco + arquivos
+```
 
-O login é por **link no e-mail**, sem senha. Só entra quem você cadastrou: e-mail de administrador (tabela `admins`) ou de funcionário ativo. As regras de acesso ficam no próprio banco, em `supabase/migrations/0001_init.sql`. O site não consegue mostrar a um colaborador o recibo de outra pessoa, mesmo que alguém altere o código do navegador.
+- **GitHub Pages** hospeda o site. O repositório é **público e só tem código**. Nenhum dado de funcionário entra aqui.
+- **Supabase** guarda tudo: login, cadastros, escalas, horas extras e os arquivos (recibos e documentos, em pastas privadas).
+- As regras de acesso ficam **no banco** (RLS), em `supabase/migrations/0001_init.sql`. Um colaborador não vê o recibo de outro nem que mexa no código do navegador.
+- No código vai só a chave **publishable** (pública por natureza). A chave `secret`/`service_role` nunca entra aqui, no chat ou em lugar nenhum.
+- O site é escrito em React. O GitHub monta e publica sozinho a cada mudança (`.github/workflows/pages.yml`), e você não precisa instalar nada no computador.
+- Custo: zero, nos planos grátis do GitHub e do Supabase.
 
 ## Telas
 
@@ -27,42 +32,72 @@ O login é por **link no e-mail**, sem senha. Só entra quem você cadastrou: e-
 
 ## Colocar no ar (uma vez)
 
-### 1. Supabase
-1. Crie uma conta em supabase.com e um projeto novo, na região **South America (São Paulo)**.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/migrations/0001_init.sql` e clique em **Run**.
-3. Ainda no SQL Editor, cadastre seu e-mail como administrador:
+Regra: **o Daniel cria as contas, digita as senhas e clica nos botões de criar e rodar**. O Claude guia e confere.
+
+### Fase A: projeto no Supabase
+1. supabase.com > **Sign in with GitHub**.
+2. **New project** (projeto próprio da Fast Tennis, sem reaproveitar nenhum outro):
+   - Nome: `fast-tennis-rh`.
+   - Senha do banco: **Generate a password**, copiar e guardar. O site não usa essa senha.
+   - Região: **South America (São Paulo)**.
+   - Marcar **Enable Data API** e **Enable RLS on new tables automatically**.
+   - **Desmarcar** **Grant API access to new tables automatically**. As permissões vão no SQL, tabela por tabela.
+3. **Create new project** e esperar o status Healthy. O ID do projeto aparece na URL do painel.
+
+### Fase B: tabelas e regras
+1. **SQL Editor > New query**, colar todo o `supabase/migrations/0001_init.sql` e clicar em **Run**. Se aparecer o aviso de "destructive operations", aceite: são só os `drop ... if exists` que deixam o script rodar de novo.
+2. A última consulta do script mostra as 6 tabelas. Confira **rls = true** e **anon_privilegios = 0** em todas.
+3. Numa query nova, cadastre seu e-mail como administrador:
    ```sql
    insert into admins (email) values ('seu-email@exemplo.com');
    ```
-4. Em **Authentication > URL Configuration**, preencha **Site URL** com o endereço do site (depois do passo 2; para testar no computador, `http://localhost:5173`).
-5. Em **Project Settings > API**, copie a **Project URL** e a chave **anon public**.
 
-> O e-mail de login vem, de início, do servidor de testes do Supabase, que tem limite baixo de envios por hora. Para uso real, configure um SMTP próprio em **Authentication > Emails > SMTP Settings**. Resend e Brevo têm plano grátis.
+### Fase C: trancar o acesso (não pular)
+1. **Authentication > Sign In / Providers**: desligue **Allow new users to sign up** e salve. Recarregue a página e confira que ficou desligado.
+2. **Authentication > URL Configuration**: em **Site URL** e em **Redirect URLs**, coloque `https://dbneves.github.io/fast-tennis-rh/`. É o endereço para onde volta o link de "esqueci a senha".
 
-### 2. Vercel
-1. Entre em vercel.com com a conta do GitHub e importe o repositório `fast-tennis-rh`.
-2. Em **Environment Variables**, crie:
-   - `VITE_SUPABASE_URL` = Project URL
-   - `VITE_SUPABASE_ANON_KEY` = chave anon public
-3. Clique em **Deploy**. Cada mudança enviada ao GitHub atualiza o site sozinha.
+### Fase D: ligar o site ao Supabase
+1. **Project Settings > API Keys**: copie a **Publishable key** (`sb_publishable_...`). Não copie a secret.
+2. No GitHub, abra `src/config.ts`, clique no lápis, preencha `SB_URL` (`https://<ID>.supabase.co`) e `SB_KEY` e clique em **Commit changes**.
+3. Em 1 a 2 minutos o GitHub publica o site sozinho. Acompanhe na aba **Actions** (bolinha verde = publicado).
+4. Abra https://dbneves.github.io/fast-tennis-rh/ com Ctrl+F5.
 
-### 3. Primeiro uso
-1. Abra o site, digite seu e-mail e clique no link que chegar.
-2. Cadastre os funcionários, **com o e-mail de cada um**. Sem e-mail, a pessoa não consegue entrar.
-3. Todo mês, publique os PDFs em **Recibos** e avise a equipe.
-4. Quando alguém for desligado, desmarque **Ativo**. O acesso é cortado na hora, e os documentos ficam guardados.
+### Fase E: usuários
+O e-mail precisa estar cadastrado **antes** de criar o usuário. Senão o painel recusa, com um erro de banco ("Database error creating new user").
 
-## Rodar no computador
+1. **Você**: Authentication > Users > **Add user > Create new user**. Informe seu e-mail e uma senha inicial e marque **Auto Confirm User**. No primeiro acesso, o site obriga a trocar a senha.
+2. **Cada funcionário**: primeiro cadastre a pessoa no portal (**Funcionários > Novo**), **com o e-mail**. Depois crie o usuário no painel do Supabase, do mesmo jeito do item 1. Passe a senha inicial para a pessoa. No primeiro acesso ela cria a dela.
+3. Quem esquecer a senha usa **Esqueci minha senha** na tela de login.
+4. Ao desligar alguém, desmarque **Ativo** no portal. O acesso é cortado na hora, e os documentos ficam guardados.
 
+Três senhas que não se confundem: a do portal (cada usuário), a do banco (não usada no dia a dia) e a do painel do Supabase (entra pelo GitHub).
+
+### Fase F: validar pela tela
+1. Como **visitante**, sem login: o site só mostra a tela de login.
+2. Como **administrador**: cadastre um funcionário de teste (`ZZTESTE`), publique um recibo, lance uma hora extra e crie uma escala.
+3. Como o **funcionário de teste** (usuário criado no painel): troque a senha, abra o recibo e confira que não aparece nada além dele.
+4. Apague o funcionário de teste pelo Supabase (**Table Editor > funcionarios**) e o usuário dele em **Authentication > Users**. Confira em **Storage** que os arquivos dele saíram.
+
+## Rotina mensal
+1. A contabilidade manda os recibos.
+2. **Recibos**: escolha o mês e suba o PDF de cada um.
+3. **Horas extras**: lance ao longo do mês. No fechamento, **Copiar texto** ou **Baixar planilha** para a contabilidade e depois **Marcar como enviado**.
+
+## Armadilhas conhecidas
+- O plano grátis do Supabase **pausa após 1 semana sem uso**. Abra o painel e clique em **Restore**. Limites: 1 GB de arquivos e 500 MB de banco, folgados para PDFs de recibo. Cada arquivo pode ter até 10 MB.
+- O e-mail de "esqueci a senha" sai do servidor de testes do Supabase, que permite poucos envios por hora. Se precisar de mais, configure um SMTP grátis (Resend, Brevo) em **Authentication > Emails > SMTP Settings**.
+- O link de "esqueci a senha" precisa ser aberto **no mesmo navegador** em que foi pedido.
+- Cache do navegador engana: antes de achar que é bug, abra com Ctrl+F5.
+- Se o site mostrar "Falta configurar", o `src/config.ts` ainda está com os valores de exemplo.
+
+## Cuidados (LGPD)
+- Recibos e documentos ficam em pastas **privadas**, e os links de download valem só 60 segundos.
+- Guarde só o que a rotina de RH exige. Informe a equipe de que os recibos ficam disponíveis no portal.
+- Repositório público: nunca coloque aqui dado de funcionário, senha ou chave secret.
+- Os dados ficam numa conta pessoal do Supabase. Se a unidade passar a outra pessoa, transfira o projeto.
+
+## Mexer no código (opcional)
 ```bash
-cp .env.example .env.local   # preencha com os dados do Supabase
 npm install
 npm run dev
 ```
-
-## Cuidados (LGPD)
-
-- Recibos e documentos ficam em pastas **privadas** do Supabase. Os links de download valem só 60 segundos.
-- Guarde só o que a rotina de RH exige. Informe a equipe de que os recibos ficam disponíveis no portal.
-- Ao desligar alguém, os documentos ficam guardados pelo prazo legal. Apague-os pela tela do funcionário quando não forem mais necessários.
-- A chave **service_role** do Supabase nunca deve entrar no site nem neste repositório.

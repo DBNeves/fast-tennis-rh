@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
+import { SB_KEY, SB_URL } from '../config'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+export const configurado = !SB_URL.includes('SEU-PROJETO') && !SB_KEY.includes('COLE_AQUI')
 
-if (!url || !key) {
-  throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (veja .env.example).')
-}
-
-export const supabase = createClient(url, key)
+export const supabase = createClient(
+  configurado ? SB_URL : 'https://exemplo.supabase.co',
+  configurado ? SB_KEY : 'chave-ausente',
+  // PKCE: o link de redefinir senha volta com ?code= na URL e não conflita com as rotas do site (#/...).
+  { auth: { flowType: 'pkce' } },
+)

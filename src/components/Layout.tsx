@@ -11,7 +11,7 @@ const MENU_ADMIN = [
 ]
 
 export default function Layout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
-  const { session, sair } = useAuth()
+  const { session, sair, pedirTrocaSenha } = useAuth()
   return (
     <div className="app">
       <header className="topo">
@@ -33,6 +33,9 @@ export default function Layout({ children, admin = false }: { children: ReactNod
         )}
         <div className="usuario">
           <span>{session?.user.email}</span>
+          <button className="link" onClick={pedirTrocaSenha}>
+            Trocar senha
+          </button>
           <button className="secundario" onClick={sair}>
             Sair
           </button>
