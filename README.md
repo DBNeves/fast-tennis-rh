@@ -34,6 +34,11 @@ Navegador
 
 Regra: **o Daniel cria as contas, digita as senhas e clica nos botões de criar e rodar**. O Claude guia e confere.
 
+### Fase 0: GitHub (repositório público e Pages)
+1. No repositório, **Settings > General**, no fim da página (**Danger Zone**): **Change repository visibility > Make public**.
+2. **Settings > Pages > Build and deployment > Source**: escolha **GitHub Actions**.
+3. Aba **Actions** > **Publicar no GitHub Pages** > **Run workflow**. Em 1 a 2 minutos o site abre em https://dbneves.github.io/fast-tennis-rh/, mostrando "Falta configurar" até a Fase D.
+
 ### Fase A: projeto no Supabase
 1. supabase.com > **Sign in with GitHub**.
 2. **New project** (projeto próprio da Fast Tennis, sem reaproveitar nenhum outro):
